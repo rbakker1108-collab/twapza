@@ -11,6 +11,7 @@ annotated-types==0.8.0    # via pydantic
 anthropic==2.14.0         # via twapza (pyproject.toml)
 anyio==4.16.0             # via anthropic, fastapi, httpx, httpx2, starlette, watchfiles
 av==19.0.2                # via faster-whisper
+bgutil-ytdlp-pot-provider==2.0.2  # via twapza (pyproject.toml); keep equal to the twapza-pot image tag
 brotli==1.2.1             # via yt-dlp
 certifi==2026.11.20       # via httpcore, httpx, requests, sentry-sdk, yt-dlp
 charset-normalizer==3.5.3  # via requests

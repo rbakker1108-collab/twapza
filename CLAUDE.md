@@ -62,6 +62,10 @@ twapza-redis  ──►  twapza-worker (RQ: ffmpeg, whisper, Claude)
   `ImportFailed` messages (`_clean_error`). yt-dlp needs the `[default]` extra + Deno (both pip
   deps) for YouTube; YouTube breaks yt-dlp regularly, so rebuild the image to update it.
   Tests fake `fetch_info`/`download_video`; one test runs real yt-dlp against a local HTTP server.
+  **Bot checks on server networks** ("confirm you're not a bot"): `_network_options` adds a proof-of-origin token helper
+  (`TWAPZA_YOUTUBE_POT_URL`, the `twapza-pot` service = bgutil-ytdlp-pot-provider; keep the image tag equal to the plugin
+  version in `requirements.lock`), optional `TWAPZA_YOUTUBE_PROXY`, and optional `TWAPZA_YOUTUBE_COOKIES_FILE` (a throwaway
+  account's cookies.txt; copied to a temp file per call because yt-dlp writes cookies back).
 - **Uploads are chunked and resumable** (default 16 MB chunks): the server preallocates
   `<key>.part`, writes each chunk at its offset, and renames on `complete`.
   `UploadPart` rows track received chunks; re-sending a chunk is idempotent.

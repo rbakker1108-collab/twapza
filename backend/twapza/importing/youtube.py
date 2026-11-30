@@ -5,12 +5,19 @@ links); playlists and other sites are rejected. The user must still confirm they
 the video or have permission to use it.
 """
 
+import logging
 import re
 import shutil
-from collections.abc import Callable
+import tempfile
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+from twapza.config import get_settings
+
+log = logging.getLogger(__name__)
 
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}
@@ -90,12 +97,37 @@ def _ydl_options(**extra) -> dict:
     }
 
 
+@contextmanager
+def _network_options() -> Iterator[dict]:
+    """yt-dlp options that help on server networks YouTube distrusts: a proof-of-origin token
+    helper, a proxy, and cookies of a logged-in account. The cookies file is copied first,
+    because yt-dlp writes cookies back when it finishes (the original stays untouched)."""
+    settings = get_settings()
+    out: dict = {}
+    if settings.youtube_pot_url:
+        out["extractor_args"] = {"youtubepot-bgutilhttp": {"base_url": [settings.youtube_pot_url]}}
+    if settings.youtube_proxy:
+        out["proxy"] = settings.youtube_proxy.get_secret_value()
+    cookies = Path(settings.youtube_cookies_file) if settings.youtube_cookies_file else None
+    if cookies is None:
+        yield out
+        return
+    if not cookies.is_file():
+        log.warning("TWAPZA_YOUTUBE_COOKIES_FILE %s doesn't exist; importing without cookies", cookies)
+        yield out
+        return
+    with tempfile.TemporaryDirectory(prefix="twapza-cookies-") as tmp:
+        copy = Path(tmp) / "cookies.txt"
+        shutil.copyfile(cookies, copy)
+        yield out | {"cookiefile": str(copy)}
+
+
 def fetch_info(url: str) -> VideoInfo:
     """Look up title, length and live status without downloading."""
     import yt_dlp
 
     try:
-        with yt_dlp.YoutubeDL(_ydl_options(skip_download=True)) as ydl:
+        with _network_options() as net, yt_dlp.YoutubeDL(_ydl_options(skip_download=True, **net)) as ydl:
             info = ydl.extract_info(url, download=False)
     except yt_dlp.utils.DownloadError as exc:
         raise ImportFailed(_clean_error(exc)) from None
@@ -152,7 +184,7 @@ def download_video(url: str, dest: Path, *, max_height: int = 1080,
         concurrent_fragment_downloads=4,
     )
     try:
-        with yt_dlp.YoutubeDL(options) as ydl:
+        with _network_options() as net, yt_dlp.YoutubeDL(options | net) as ydl:
             info = ydl.extract_info(url, download=False)
             state["parts"] = len(info.get("requested_formats") or [None])
             ydl.process_ie_result(info, download=True)

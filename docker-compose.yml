@@ -11,11 +11,14 @@ x-backend: &backend
     TWAPZA_STORAGE_ROOT: /data/storage
     TWAPZA_DATABASE_URL: sqlite:////data/twapza.db
     TWAPZA_WHISPER_MODEL_DIR: /data/models
+    TWAPZA_YOUTUBE_POT_URL: http://twapza-pot:4416
   volumes:
     - twapza-data:/data
   depends_on:
     twapza-redis:
       condition: service_healthy
+    twapza-pot:
+      condition: service_started
   restart: unless-stopped
 
 services:
@@ -26,6 +29,12 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+
+  # Proof-of-origin tokens for YouTube imports (helps past "confirm you're not a bot" on server
+  # networks). Keep the tag equal to bgutil-ytdlp-pot-provider in backend/requirements.lock.
+  twapza-pot:
+    image: brainicism/bgutil-ytdlp-pot-provider:2.0.2
     restart: unless-stopped
 
   twapza-api:

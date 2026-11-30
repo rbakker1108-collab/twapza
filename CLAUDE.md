@@ -62,6 +62,10 @@ twapza-redis  ──►  twapza-worker (RQ: ffmpeg, whisper, Claude)
   `ImportFailed` messages (`_clean_error`). yt-dlp needs the `[default]` extra + Deno (both pip
   deps) for YouTube; YouTube breaks yt-dlp regularly, so rebuild the image to update it.
   Tests fake `fetch_info`/`download_video`; one test runs real yt-dlp against a local HTTP server.
+  **Bot checks on server networks** ("confirm you're not a bot"): `_network_options` adds a proof-of-origin token helper
+  (`TWAPZA_YOUTUBE_POT_URL`, the `twapza-pot` service = bgutil-ytdlp-pot-provider; keep the image tag equal to the plugin
+  version in `requirements.lock`), optional `TWAPZA_YOUTUBE_PROXY`, and optional `TWAPZA_YOUTUBE_COOKIES_FILE` (a throwaway
+  account's cookies.txt; copied to a temp file per call because yt-dlp writes cookies back).
 - **Uploads are chunked and resumable** (default 16 MB chunks): the server preallocates
   `<key>.part`, writes each chunk at its offset, and renames on `complete`.
   `UploadPart` rows track received chunks; re-sending a chunk is idempotent.
@@ -333,6 +337,10 @@ and register it in `transcription/get_transcriber()` (selected by `TWAPZA_TRANSC
 - Cached singletons (`get_settings`, `get_engine`, `get_storage`, `get_redis`) are
   `lru_cache`d; tests reset them in `tests/conftest.py`.
 - Schema changes go through `SCHEMA_VERSION` + `MIGRATIONS` in `db/session.py` (see above).
+- **Pinned dependencies**: the backend image installs with `pip install -c requirements.lock` (exact versions for
+  Python 3.12/Linux, made by `make lock` with uv); only yt-dlp/yt-dlp-ejs stay unpinned so rebuilds pick up YouTube
+  fixes. pyproject keeps the ranges. To upgrade: `make lock`, run all tests, commit the lock. (An unpinned
+  sentry-sdk 3.0 once took the API down at startup.) The frontend is pinned by `package-lock.json` + `npm ci`.
 - Frontend: function components + hooks, Tailwind utility classes, no global state
   library. Keep API types in `api/client.ts` in sync with `api/schemas.py`.
 - **Theme** (dark, black + orange): use the named colours from `src/index.css` `@theme`

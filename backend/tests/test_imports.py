@@ -4,6 +4,7 @@ import functools
 import http.server
 import shutil
 import threading
+from pathlib import Path
 
 import pytest
 from sqlmodel import Session
@@ -48,6 +49,36 @@ def test_channel_url_prefers_the_handle():
     assert youtube._channel_url({"channel_url": "https://www.youtube.com/channel/UC1"}) == \
         "https://www.youtube.com/channel/UC1"
     assert youtube._channel_url({"uploader_url": None}) is None
+
+
+def test_network_options_for_server_networks(monkeypatch, tmp_path):
+    from twapza.config import get_settings
+
+    def options(**env):
+        for key in ("TWAPZA_YOUTUBE_POT_URL", "TWAPZA_YOUTUBE_PROXY", "TWAPZA_YOUTUBE_COOKIES_FILE"):
+            monkeypatch.delenv(key, raising=False)
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+        get_settings.cache_clear()
+        with youtube._network_options() as net:
+            copied = Path(net["cookiefile"]).read_text() if "cookiefile" in net else None
+            return net, copied
+
+    assert options() == ({}, None)
+    net, _ = options(TWAPZA_YOUTUBE_POT_URL="http://twapza-pot:4416", TWAPZA_YOUTUBE_PROXY="http://u:p@proxy:8080")
+    assert net == {"extractor_args": {"youtubepot-bgutilhttp": {"base_url": ["http://twapza-pot:4416"]}},
+                   "proxy": "http://u:p@proxy:8080"}
+
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n")
+    net, copied = options(TWAPZA_YOUTUBE_COOKIES_FILE=str(cookies))
+    assert copied == "# Netscape HTTP Cookie File\n"
+    assert net["cookiefile"] != str(cookies)  # yt-dlp writes to a copy, never the original
+    assert not Path(net["cookiefile"]).exists()  # the copy is gone afterwards
+
+    net, _ = options(TWAPZA_YOUTUBE_COOKIES_FILE=str(tmp_path / "missing.txt"))
+    assert net == {}
+    get_settings.cache_clear()
 
 
 def test_clean_error_messages():

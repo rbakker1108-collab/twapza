@@ -70,6 +70,13 @@ class Settings(BaseSettings):
     # YouTube links
     youtube_enabled: bool = True
     youtube_max_height: int = 1080
+    # Getting past YouTube's "confirm you're not a bot" on server networks (any combination):
+    # a proof-of-origin token helper (the twapza-pot service in docker-compose.yml sets this),
+    youtube_pot_url: str | None = None
+    # a cookies.txt (Netscape format) from a separate, throwaway logged-in YouTube account,
+    youtube_cookies_file: str | None = None
+    # and/or a proxy, e.g. a residential one: http://user:password@host:port
+    youtube_proxy: SecretStr | None = None
 
     # Cleanup scheduler
     cleanup_interval_seconds: int = 15 * 60

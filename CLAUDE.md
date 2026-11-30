@@ -187,9 +187,12 @@ twapza-redis  ──►  twapza-worker (RQ: ffmpeg, whisper, Claude)
   audiences, FAQ, guides), display prices/features in `plans.ts` (keep in sync with `accounts/plans.py`).
   `/tools[/:slug]` (`ToolsPage.tsx`, `content.TOOLS`: one search-friendly page per job Twapza does) and
   `/solutions/:slug` (`SolutionsPage.SolutionPage`, `content.AUDIENCES`), both in the header dropdowns (`NavMenu`; full
-  menu from `xl`, ☰ below). Hero link box (`HeroLinkBox.tsx`, also on tool/use-case pages): a pasted YouTube link is kept
-  in localStorage (`lib/pendingLink.ts`, 3 days), the visitor goes to `/signup` (or `/app`), and `UploadPage` fills it
-  into `YoutubeImportForm(initialUrl)`; the rights checkbox is still required, so it never imports by itself.
+  menu from `xl`, ☰ below). **Uploading is the main route** (YouTube blocks downloads
+  from server addresses; proxies cost too much per GB): the hero's `HeroUploadBox.tsx` (also on tool/use-case pages)
+  sends visitors to `/signup` (or `/app`) with a "download it in YouTube Studio" tip; `UploadPage` opens on "Upload a
+  file", links are the second tab. When YouTube blocks an import, `_clean_error` says "YouTube blocked the download…",
+  which `components/YoutubeBlockedHelp` (`isYoutubeBlocked`) turns into upload steps on the project page. Don't promise
+  YouTube links as the main way in on the website.
   `/compare[/:slug]` (`ComparePage.tsx`, data in `content.COMPARISONS`): honest comparisons with other clipping tools;
   only state facts about them that their own site and several reviews agree on, say where they are stronger, no
   competitor prices, and update `COMPARISONS_CHECKED` (shown as "checked in …") when re-checking.

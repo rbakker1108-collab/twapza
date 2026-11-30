@@ -6,6 +6,7 @@ import { ProgressBar } from "../components/ProgressBar";
 import { ClipsWorkspace } from "../components/ClipsWorkspace";
 import { CreditEditor } from "../components/CreditEditor";
 import { JobProgress } from "../components/JobProgress";
+import { isYoutubeBlocked, YoutubeBlockedHelp } from "../components/YoutubeBlockedHelp";
 import { useJob } from "../hooks/useJob";
 import { useI18n } from "../i18n";
 import { formatBytes, formatDuration } from "../lib/format";
@@ -160,6 +161,8 @@ export function ProjectPage() {
           </div>
           <ClipsWorkspace project={project} config={config} />
         </>
+      ) : failed && isYoutubeBlocked(failure) ? (
+        <YoutubeBlockedHelp />
       ) : failed ? (
         <div className="space-y-3 rounded-2xl border border-line bg-surface p-6">
           <p className="font-medium text-red-400">{project.source_url && !ingest ? t("Import failed") : t("Processing failed")}</p>

@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 
 import { useT } from "../i18n";
 import { AUDIENCES, GUIDES, STEPS } from "./content";
-import { HeroLinkBox } from "./HeroLinkBox";
+import { HeroUploadBox } from "./HeroUploadBox";
 import { Link } from "./links";
 import { Icon, IconBadge, PageHero, PrimaryButton, Section } from "./ui";
 
@@ -72,7 +72,7 @@ export function SolutionPage() {
         <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">{t("Twapza for {name}", { name: t(a.title) })}</h1>
         <p className="mt-4 text-lg text-muted">{t(a.text)}</p>
         <div className="mt-8 text-start [&>div]:mx-auto">
-          <HeroLinkBox />
+          <HeroUploadBox />
         </div>
       </div>
 

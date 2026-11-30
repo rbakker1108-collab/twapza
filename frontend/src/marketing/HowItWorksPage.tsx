@@ -17,7 +17,7 @@ const STEPS: { id: string; title: string; text: string; tips: string[]; media: M
   {
     id: "add",
     title: msg("Add your video"),
-    text: msg("Paste the link to a YouTube video you posted, or upload an mp4, mov or mkv file. Tick the box to confirm the video is yours (or that you may use it)."),
+    text: msg("Upload an mp4, mov or mkv file (a YouTube link works too, when YouTube allows it). Tick the box to confirm the video is yours (or that you may use it)."),
     tips: [
       msg("Long videos are fine: podcasts, streams and webinars of up to 3 hours, depending on your plan."),
       msg("A big upload can be paused; choose the same file again to continue where it stopped."),

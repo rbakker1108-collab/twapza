@@ -2,7 +2,7 @@ import { Link } from "./links";
 
 import { useI18n } from "../i18n";
 import { AUDIENCES, FAQ, FEATURES, STEPS } from "./content";
-import { HeroLinkBox } from "./HeroLinkBox";
+import { HeroUploadBox } from "./HeroUploadBox";
 import { PricingCards } from "./PricingCards";
 import { ProductMock } from "./ProductMock";
 import { Heading, IconBadge, PrimaryButton, SecondaryButton, Section } from "./ui";
@@ -24,10 +24,10 @@ export function LandingPage() {
               {t("Turn long videos into")} <span className="text-gradient-brand">{t("viral Shorts")}</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg text-muted lg:mx-0">
-              {t("Paste a YouTube link or upload a video. Twapza finds the best moments, adds animated captions and hooks, and gives you clips ready for Shorts, TikTok and Reels.")}
+              {t("Upload a long video. Twapza finds the best moments, adds animated captions and hooks, and gives you clips ready for Shorts, TikTok and Reels.")}
             </p>
             <div className="mt-8">
-              <HeroLinkBox />
+              <HeroUploadBox />
             </div>
             <p className="mt-4 text-sm text-faint">
               {t("No credit card needed · Captions in dozens of languages · Files deleted after 24 hours")}

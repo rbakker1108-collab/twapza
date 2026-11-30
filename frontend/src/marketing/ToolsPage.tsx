@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 
 import { useT } from "../i18n";
 import { FAQ, STEPS, TOOLS } from "./content";
-import { HeroLinkBox } from "./HeroLinkBox";
+import { HeroUploadBox } from "./HeroUploadBox";
 import { Link } from "./links";
 import { IconBadge, PageHero, Section } from "./ui";
 
@@ -55,7 +55,7 @@ export function ToolPage() {
         <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{t(tool.heading)}</h1>
         <p className="mt-4 text-lg text-muted">{t(tool.intro)}</p>
         <div className="mt-8 text-start [&>div]:mx-auto">
-          <HeroLinkBox />
+          <HeroUploadBox />
         </div>
       </div>
 

@@ -7,7 +7,6 @@ import { RecentProjects } from "../components/RecentProjects";
 import { UploadForm } from "../components/UploadForm";
 import { YoutubeImportForm } from "../components/YoutubeImportForm";
 import { useT } from "../i18n";
-import { clearPendingLink, readPendingLink } from "../lib/pendingLink";
 import { uploadFile } from "../lib/upload";
 
 type Source = "youtube" | "file";
@@ -16,10 +15,9 @@ export function UploadPage() {
   const t = useT();
   const navigate = useNavigate();
   const [config, setConfig] = useState<PublicConfig | null>(null);
-  const [source, setSource] = useState<Source>("youtube");
+  // Uploading always works; YouTube often blocks downloads from servers, so links come second.
+  const [source, setSource] = useState<Source>("file");
   const { account, refresh } = useAuth();
-  // A link pasted on the website before signing up waits here until it is imported.
-  const [pendingLink] = useState(() => readPendingLink());
 
   useEffect(() => {
     api.config().then(setConfig).catch(() => setConfig(null));
@@ -68,16 +66,14 @@ export function UploadPage() {
         <div className="mt-8 rounded-2xl border border-line bg-surface p-5 text-start shadow-2xl shadow-black/40 sm:p-6">
           {youtube && (
             <div role="tablist" className="mb-5 flex gap-1 rounded-xl bg-surface-2 p-1">
-              {tab("youtube", t("Paste a YouTube link"))}
               {tab("file", t("Upload a file"))}
+              {tab("youtube", t("Paste a YouTube link"))}
             </div>
           )}
           {active === "youtube" ? (
             <YoutubeImportForm
-              initialUrl={pendingLink ?? undefined}
               onImport={async (url) => {
                 const { project } = await api.importYoutube(url, true);
-                clearPendingLink();
                 navigate(`/projects/${project.id}`);
               }}
             />

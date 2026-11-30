@@ -27,7 +27,7 @@ const HOME_TITLE = msg("Twapza: turn long videos into viral Shorts with AI");
 const PAGES: Record<string, Meta> = {
   "/": {
     title: HOME_TITLE,
-    description: msg("Paste a YouTube link or upload a video. Twapza finds the best moments, adds animated captions and hooks, and gives you clips ready for Shorts, TikTok and Reels."),
+    description: msg("Upload a long video. Twapza finds the best moments, adds animated captions and hooks, and gives you clips ready for Shorts, TikTok and Reels."),
   },
   "/how-it-works": {
     title: msg("How Twapza works, step by step"),

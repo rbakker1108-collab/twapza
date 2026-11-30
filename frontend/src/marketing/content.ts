@@ -8,7 +8,7 @@ export interface Item {
 }
 
 export const STEPS: Item[] = [
-  { icon: "upload", title: msg("Paste a link or upload"), text: msg("Add a YouTube video you posted, or upload an mp4, mov or mkv of up to 3 hours.") },
+  { icon: "upload", title: msg("Upload your video"), text: msg("Upload an mp4, mov or mkv of up to 3 hours. Posted it on YouTube? Download it in YouTube Studio first, in full quality.") },
   { icon: "spark", title: msg("AI finds the best moments"), text: msg("Claude reads the whole transcript and picks the moments with the strongest hooks, ranked by a virality score.") },
   { icon: "edit", title: msg("Edit in seconds"), text: msg("Add a hook, drag your own texts onto the video and fix captions, with a live preview.") },
   { icon: "download", title: msg("Download and post"), text: msg("Get a vertical 1080×1920 video plus a title, description and hashtags, ready for Shorts, TikTok and Reels.") },
@@ -49,7 +49,7 @@ export const AUDIENCES: Audience[] = [
     guide: "repurpose-for-tiktok-and-reels",
     title: msg("YouTubers"),
     text: msg("Give your long videos a second life on Shorts, the fastest way to reach new viewers and bring them to your channel."),
-    points: [msg("Paste your video link, no download needed"), msg("Hooks and titles written for the Shorts feed"), msg("Clips that end on a loop-friendly line")],
+    points: [msg("Upload the original file, in full quality"), msg("Hooks and titles written for the Shorts feed"), msg("Clips that end on a loop-friendly line")],
   },
   {
     icon: "school",
@@ -80,11 +80,15 @@ export const AUDIENCES: Audience[] = [
 export const FAQ: { q: string; a: string }[] = [
   {
     q: msg("Do I need editing skills?"),
-    a: msg("No. Paste a link or upload a file, and Twapza finds the clips, adds captions and gives you a finished vertical video. The editor is there when you want to change something."),
+    a: msg("No. Upload your video, and Twapza finds the clips, adds captions and gives you a finished vertical video. The editor is there when you want to change something."),
   },
   {
     q: msg("Which languages does Twapza support?"),
     a: msg("Twapza transcribes and captions videos in dozens of languages, including English, Spanish, Dutch, German, French and Arabic. The app itself is available in six languages."),
+  },
+  {
+    q: msg("Can I paste a YouTube link instead of uploading?"),
+    a: msg("You can try, but YouTube often blocks downloads from servers. Uploading always works and gives the best quality: in YouTube Studio, open your video's ⋮ menu and choose Download."),
   },
   {
     q: msg("Can I use videos from other creators?"),
@@ -320,7 +324,7 @@ export const TOOLS: Tool[] = [
     slug: "youtube-shorts-maker",
     name: msg("YouTube Shorts maker"),
     heading: msg("Make YouTube Shorts from your long videos"),
-    intro: msg("Paste a link to a video you posted and Twapza turns it into vertical Shorts: the best moments, animated captions and a hook, ready to upload."),
+    intro: msg("Upload a video you posted and Twapza turns it into vertical Shorts: the best moments, animated captions and a hook, ready to post."),
     points: [
       { title: msg("Finds the best moments"), text: msg("AI reads the whole transcript and ranks the moments most likely to keep people watching.") },
       { title: msg("Vertical without losing the picture"), text: msg("Every clip is 1080×1920. Keep the whole frame on a blurred background, use black bars or crop the centre.") },

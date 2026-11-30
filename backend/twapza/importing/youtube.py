@@ -78,8 +78,9 @@ def _clean_error(exc: Exception) -> str:
     if "sign in to confirm your age" in lowered or "age-restricted" in lowered:
         return "YouTube requires sign-in for this video (age-restricted). Upload the file instead."
     if "sign in to confirm you" in lowered or "not a bot" in lowered:
-        return ("YouTube is blocking automated downloads from this network right now. "
-                "Try again later, or download the video from YouTube Studio and upload the file.")
+        # The frontend recognises "YouTube blocked the download" and shows upload steps.
+        return ("YouTube blocked the download from our server. Download the video in YouTube Studio "
+                "(open the video's ⋮ menu → Download) and upload the file instead.")
     if "video unavailable" in lowered or "removed" in lowered:
         return "This video is unavailable on YouTube."
     return f"YouTube download failed: {text or exc.__class__.__name__}"

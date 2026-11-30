@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { api } from "../api/client";
 import { UploadPage } from "../pages/UploadPage";
 import { makeConfig } from "../test-fixtures";
+import { isYoutubeBlocked, YoutubeBlockedHelp } from "./YoutubeBlockedHelp";
 import { YoutubeImportForm, looksLikeYoutubeLink } from "./YoutubeImportForm";
 
 describe("YoutubeImportForm", () => {
@@ -58,14 +59,24 @@ describe("UploadPage", () => {
     vi.spyOn(api, "listProjects").mockResolvedValue([]);
   });
 
-  it("starts on the YouTube tab and can switch to uploading a file", async () => {
+  it("starts on uploading a file and can switch to a YouTube link", async () => {
     vi.spyOn(api, "config").mockResolvedValue(makeConfig());
     const user = userEvent.setup();
     renderPage();
-    expect(screen.getByLabelText("YouTube link")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Upload a file" }));
     expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
     expect(screen.queryByLabelText("YouTube link")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Paste a YouTube link" }));
+    expect(screen.getByLabelText("YouTube link")).toBeInTheDocument();
+    expect(screen.getByText(/YouTube sometimes blocks downloads/)).toBeInTheDocument();
+  });
+
+  it("explains how to upload instead when YouTube blocked an import", () => {
+    const blocked = "YouTube blocked the download from our server. Download the video in YouTube Studio (open the video's ⋮ menu → Download) and upload the file instead.";
+    expect(isYoutubeBlocked(blocked)).toBe(true);
+    expect(isYoutubeBlocked("This video is private.")).toBe(false);
+    render(<MemoryRouter><YoutubeBlockedHelp /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Upload the file" })).toHaveAttribute("href", "/app");
+    expect(screen.getByText(/choose Download/)).toBeInTheDocument();
   });
 
   it("hides the YouTube option when the server has it turned off", async () => {

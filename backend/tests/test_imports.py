@@ -83,7 +83,7 @@ def test_network_options_for_server_networks(monkeypatch, tmp_path):
 
 def test_clean_error_messages():
     assert "private" in youtube._clean_error(Exception("ERROR: [youtube] abc: Private video. Sign in"))
-    assert "blocking" in youtube._clean_error(Exception("Sign in to confirm you're not a bot"))
+    assert "YouTube blocked the download" in youtube._clean_error(Exception("Sign in to confirm you're not a bot"))
     assert youtube._clean_error(Exception("\x1b[0;31mERROR:\x1b[0m [youtube] x: boom")) == \
         "YouTube download failed: boom"
     assert "Couldn't reach YouTube" in youtube._clean_error(Exception(

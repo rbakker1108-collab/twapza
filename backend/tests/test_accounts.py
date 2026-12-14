@@ -422,7 +422,7 @@ def test_webhook_lifecycle(free_client, fake_billing):
     assert me["plan"]["id"] == "creator" and me["usage"]["limit_minutes"] == 300
     assert me["subscription"]["period"] == "monthly" and me["subscription"]["status"] == "active"
     assert me["subscription"]["renews_at"].startswith("2026-12-10") and me["subscription"]["ends_at"] is None
-    assert me["usage"]["resets_at"].startswith("2026-") and "-10T09:00" in me["usage"]["resets_at"]
+    assert "-10T09:00" in me["usage"]["resets_at"]  # the subscription day, whatever month it is now
 
     # events carry stale data and may arrive in any order: we always read the subscription fresh
     fake_billing.subs["sub_1"] = subscription("prod_py")

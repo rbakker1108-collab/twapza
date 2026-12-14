@@ -453,7 +453,10 @@ def _replace_clips(project: Project, source: ClipSource, clips: list[Clip],
 
     with storage.read_path(project.proxy_key) as proxy:
         for i, clip in enumerate(clips):
-            write_thumbnail(proxy, clip)
+            try:
+                write_thumbnail(proxy, clip)
+            except ffmpeg.MediaError as exc:  # a missing thumbnail must not fail the clips
+                log.warning("no thumbnail for clip %s: %s", clip.id, exc)
             on_progress((i + 1) / len(clips))
     on_progress(1.0)
     return clips

@@ -167,7 +167,10 @@ twapza-redis  ──►  twapza-worker (RQ: ffmpeg, whisper, Claude)
   (CJK, Cyrillic, …) would need their own bundled font the same way.
 - **Trimming**: `PATCH /api/clips/{id}` changes start/end; `suggested_start/end` keep the
   original suggestion for "reset". Thumbnails live in `thumbs/<clip>/<start_ms>.jpg` and are
-  regenerated lazily when missing.
+  regenerated lazily when missing. `ffmpeg.extract_frame` falls back to the last real frame (`video_duration`) because
+  seeking past the picture (a clip at the end of a video whose sound runs on) makes ffmpeg exit 0 without output; a
+  thumbnail that can't be made is a 404 / a logged warning, never a failed trim or clip job. `LocalStorage.write_path`
+  uses a unique temp name per write, so concurrent writes of one key can't delete each other's file.
 - **Schema changes**: bump `SCHEMA_VERSION` in `db/session.py` and add the upgrade SQL to
   `MIGRATIONS` (e.g. `ALTER TABLE ... ADD COLUMN`). Without a migration path the DB and stored
   project files are reset (temporary tables only). **Account tables are permanent and never reset**, so any

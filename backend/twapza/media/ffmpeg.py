@@ -336,9 +336,37 @@ def cut_segments(src: Path, dst: Path, segments: Sequence[tuple[float, float]], 
     )
 
 
-def extract_frame(src: Path, dst: Path, at: float, *, height: int = 270) -> None:
-    """Save a single JPEG frame (used for clip thumbnails)."""
-    run_ffmpeg(
-        ["-ss", f"{max(0.0, at):.3f}", "-i", str(src), "-frames:v", "1",
-         "-vf", f"scale=-2:{height}", "-q:v", "4", "-f", "image2", str(dst)],
+def video_duration(path: Path) -> float | None:
+    """How long the picture lasts (can be shorter than the file, whose sound may run on)."""
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        capture_output=True, text=True,
     )
+    try:
+        return float(result.stdout.strip().splitlines()[0])
+    except (ValueError, IndexError):
+        return None
+
+
+def extract_frame(src: Path, dst: Path, at: float, *, height: int = 270) -> None:
+    """Save a single JPEG frame (used for clip thumbnails).
+
+    Seeking past the last picture makes ffmpeg exit successfully without writing anything (a clip
+    at the very end of a video whose sound runs on), so then the last real frame is used.
+    """
+    def grab(t: float) -> bool:
+        try:
+            run_ffmpeg(["-ss", f"{max(0.0, t):.3f}", "-i", str(src), "-frames:v", "1",
+                        "-vf", f"scale=-2:{height}", "-q:v", "4", "-f", "image2", str(dst)])
+        except MediaError:  # e.g. no video stream at all
+            return False
+        return dst.is_file() and dst.stat().st_size > 0
+
+    if grab(at):
+        return
+    end = video_duration(src)
+    for t in ([end - 0.5, end - 2.0] if end else []) + [0.0]:
+        if t < at and grab(t):
+            return
+    raise MediaError("This video has no picture to make a thumbnail from.")

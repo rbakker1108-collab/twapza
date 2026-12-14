@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
@@ -26,13 +27,16 @@ from twapza.config import Settings, get_settings
 from twapza.db.models import Clip, ClipSource, JobType, Project, ProjectStatus, User, new_id
 from twapza.db.session import get_session, release
 from twapza.exports import ExportSettings, export_filename, export_key, zip_filename
+from twapza.media.ffmpeg import MediaError
 from twapza.queue import completed_job, enqueue_job, get_queue, with_priority
-from twapza.storage import Storage, get_storage
+from twapza.storage import Storage, StorageError, get_storage
 from twapza.clipping.timeline import is_filler
 from twapza.workers.tasks import (
     caption_words, clip_segments, export_clip, load_corrections, word_key, export_zip, generate_ai_clips, generate_simple_clips,
     load_transcript, translate_sentences, translations_prefix, untranslated, write_thumbnail,
 )
+
+log = logging.getLogger(__name__)
 
 MIN_TRIMMED_SECONDS = 3.0
 
@@ -174,9 +178,16 @@ async def trim_clip(
     return result
 
 
-def _render_thumbnail(storage: Storage, proxy_key: str, clip: Clip) -> None:
-    with storage.read_path(proxy_key) as proxy:
-        write_thumbnail(proxy, clip)
+def _render_thumbnail(storage: Storage, proxy_key: str, clip: Clip) -> bool:
+    """Make the clip's thumbnail. False if that isn't possible (no picture, preview missing):
+    a missing thumbnail must never break a page or a trim."""
+    try:
+        with storage.read_path(proxy_key) as proxy:
+            write_thumbnail(proxy, clip)
+        return True
+    except (MediaError, StorageError) as exc:
+        log.warning("no thumbnail for clip %s: %s", clip.id, exc)
+        return False
 
 
 @router.get("/projects/{project_id}/clips", response_model=list[ClipRead])
@@ -206,7 +217,8 @@ def clip_thumbnail(
     if not storage.exists(clip.thumbnail_key):  # e.g. right after a trim, or an older clip
         proxy_key = get_project_or_404(session, clip.project_id, user).proxy_key
         release(session)  # a project page asks for many thumbnails at once; ffmpeg takes a moment
-        _render_thumbnail(storage, proxy_key, clip)
+        if not _render_thumbnail(storage, proxy_key, clip):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This clip has no thumbnail.")
     else:
         release(session)
     return serve_object(storage, clip.thumbnail_key, "image/jpeg")

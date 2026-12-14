@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
@@ -24,15 +25,18 @@ from twapza.clipping.llm import HighlightError
 from twapza.clipping.translation import ClaudeTranslator, Language, Translator
 from twapza.config import Settings, get_settings
 from twapza.db.models import Clip, ClipSource, JobType, Project, ProjectStatus, User, new_id
-from twapza.db.session import get_session
+from twapza.db.session import get_session, release
 from twapza.exports import ExportSettings, export_filename, export_key, zip_filename
+from twapza.media.ffmpeg import MediaError
 from twapza.queue import completed_job, enqueue_job, get_queue, with_priority
-from twapza.storage import Storage, get_storage
+from twapza.storage import Storage, StorageError, get_storage
 from twapza.clipping.timeline import is_filler
 from twapza.workers.tasks import (
     caption_words, clip_segments, export_clip, load_corrections, word_key, export_zip, generate_ai_clips, generate_simple_clips,
     load_transcript, translate_sentences, translations_prefix, untranslated, write_thumbnail,
 )
+
+log = logging.getLogger(__name__)
 
 MIN_TRIMMED_SECONDS = 3.0
 
@@ -75,7 +79,7 @@ def get_translator(settings: Settings = Depends(get_settings)) -> Translator | N
 
 
 def ensure_translated(project: Project, language: str | None, spans: list[tuple[float, float]],
-                      user: User, translator: Translator | None) -> None:
+                      user: User, translator: Translator | None, session: Session) -> None:
     """Translate (once, cached) the caption sentences inside ``spans``. Creator and up; a call to
     Claude counts towards the daily AI limit, cached sentences don't."""
     if not language:
@@ -88,6 +92,7 @@ def ensure_translated(project: Project, language: str | None, spans: list[tuple[
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
                             "Caption translation isn't available on this server (no Claude API key).")
     ratelimit.ai_daily(user.id, plan_of(user).ai_per_day)
+    release(session)  # the Claude call takes seconds
     try:
         translate_sentences(project, language, missing, translator)
     except HighlightError as exc:
@@ -165,14 +170,24 @@ async def trim_clip(
     session.add(clip)
     session.commit()
     session.refresh(clip)
+    result = ClipRead.of(clip)
     if not storage.exists(clip.thumbnail_key):
-        await run_in_threadpool(_render_thumbnail, storage, project, clip)
-    return ClipRead.of(clip)
+        proxy_key = project.proxy_key  # read before releasing: the commit expired it
+        release(session)  # ffmpeg takes a moment
+        await run_in_threadpool(_render_thumbnail, storage, proxy_key, clip)
+    return result
 
 
-def _render_thumbnail(storage: Storage, project: Project, clip: Clip) -> None:
-    with storage.read_path(project.proxy_key) as proxy:
-        write_thumbnail(proxy, clip)
+def _render_thumbnail(storage: Storage, proxy_key: str, clip: Clip) -> bool:
+    """Make the clip's thumbnail. False if that isn't possible (no picture, preview missing):
+    a missing thumbnail must never break a page or a trim."""
+    try:
+        with storage.read_path(proxy_key) as proxy:
+            write_thumbnail(proxy, clip)
+        return True
+    except (MediaError, StorageError) as exc:
+        log.warning("no thumbnail for clip %s: %s", clip.id, exc)
+        return False
 
 
 @router.get("/projects/{project_id}/clips", response_model=list[ClipRead])
@@ -200,8 +215,12 @@ def clip_thumbnail(
 ) -> Response:
     clip = _clip_or_404(session, clip_id, user)
     if not storage.exists(clip.thumbnail_key):  # e.g. right after a trim, or an older clip
-        project = get_project_or_404(session, clip.project_id, user)
-        _render_thumbnail(storage, project, clip)
+        proxy_key = get_project_or_404(session, clip.project_id, user).proxy_key
+        release(session)  # a project page asks for many thumbnails at once; ffmpeg takes a moment
+        if not _render_thumbnail(storage, proxy_key, clip):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This clip has no thumbnail.")
+    else:
+        release(session)
     return serve_object(storage, clip.thumbnail_key, "image/jpeg")
 
 
@@ -219,7 +238,7 @@ def clip_subtitles(clip_id: str, cut_pauses: bool = False, cold_open: bool = Fal
     """
     clip = _clip_or_404(session, clip_id, user)
     project = _ready_project(session, clip.project_id, user)
-    ensure_translated(project, language, [(clip.start, clip.end)], user, translator)
+    ensure_translated(project, language, [(clip.start, clip.end)], user, translator, session)
     transcript = load_transcript(project)
     srt = None
     if transcript:
@@ -320,7 +339,7 @@ def translate_clip_captions(
     live preview. Translates what isn't cached yet."""
     clip = _clip_or_404(session, clip_id, user)
     project = _ready_project(session, clip.project_id, user)
-    ensure_translated(project, body.language, [(clip.start, clip.end)], user, translator)
+    ensure_translated(project, body.language, [(clip.start, clip.end)], user, translator, session)
     words = caption_words(project, load_transcript(project), body.language)
     return [CaptionWord(start=w.start, end=w.end, text=w.text.strip())
             for w in words if w.text.strip() and w.end > clip.start and w.start < clip.end]
@@ -388,6 +407,7 @@ def write_clip_description(
     ratelimit.ai_daily(user.id, plan_of(user).ai_per_day)
     prompt = user_prompt(clip_text=clip.text, clip_title=clip.title, clip_hook=clip.hook,
                          duration=clip.duration, credit=_credit(project))
+    release(session)  # the Claude call takes seconds
     try:
         copy = parse_copy(describer.write(prompt))
     except HighlightError as exc:
@@ -418,7 +438,7 @@ def create_export(
     project = _ready_project(session, clip.project_id, user)
     settings = plan_settings(user, body.settings).normalized()
     # Translate before queuing, so the worker only renders (and errors show up right here).
-    ensure_translated(project, settings.caption_language, [(clip.start, clip.end)], user, translator)
+    ensure_translated(project, settings.caption_language, [(clip.start, clip.end)], user, translator, session)
     key = export_key(clip, settings)
     name = export_filename(project, clip, settings)
     if storage.exists(key):
@@ -452,7 +472,7 @@ def create_zip_export(
     if not clips:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "There are no clips to export.")
     settings = settings.normalized()
-    ensure_translated(project, settings.caption_language, [(c.start, c.end) for c in clips], user, translator)
+    ensure_translated(project, settings.caption_language, [(c.start, c.end) for c in clips], user, translator, session)
     zip_key = f"{project.prefix}zips/{new_id()}.zip"
     job = enqueue_job(session, with_priority(queue, plan_of(user).priority), project_id=project_id,
                       job_type=JobType.EXPORT_ZIP,

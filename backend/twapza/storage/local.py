@@ -1,5 +1,6 @@
 import os
 import shutil
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -73,8 +74,9 @@ class LocalStorage:
         """Yield a temp path to write to; it is moved into place on success."""
         final = self._path(key)
         final.parent.mkdir(parents=True, exist_ok=True)
-        tmp = final.with_name(f".{final.name}.tmp")
-        tmp.unlink(missing_ok=True)
+        # A unique temp name per write: two requests writing the same key at once (e.g. a clip's
+        # thumbnail asked for twice) must not delete each other's half-written file.
+        tmp = final.with_name(f".{final.name}.{uuid.uuid4().hex[:12]}.tmp")
         try:
             yield tmp
             if not tmp.exists():

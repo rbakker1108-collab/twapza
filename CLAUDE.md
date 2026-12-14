@@ -167,7 +167,10 @@ twapza-redis  ──►  twapza-worker (RQ: ffmpeg, whisper, Claude)
   (CJK, Cyrillic, …) would need their own bundled font the same way.
 - **Trimming**: `PATCH /api/clips/{id}` changes start/end; `suggested_start/end` keep the
   original suggestion for "reset". Thumbnails live in `thumbs/<clip>/<start_ms>.jpg` and are
-  regenerated lazily when missing.
+  regenerated lazily when missing. `ffmpeg.extract_frame` falls back to the last real frame (`video_duration`) because
+  seeking past the picture (a clip at the end of a video whose sound runs on) makes ffmpeg exit 0 without output; a
+  thumbnail that can't be made is a 404 / a logged warning, never a failed trim or clip job. `LocalStorage.write_path`
+  uses a unique temp name per write, so concurrent writes of one key can't delete each other's file.
 - **Schema changes**: bump `SCHEMA_VERSION` in `db/session.py` and add the upgrade SQL to
   `MIGRATIONS` (e.g. `ALTER TABLE ... ADD COLUMN`). Without a migration path the DB and stored
   project files are reset (temporary tables only). **Account tables are permanent and never reset**, so any
@@ -340,6 +343,10 @@ and register it in `transcription/get_transcriber()` (selected by `TWAPZA_TRANSC
 - Cached singletons (`get_settings`, `get_engine`, `get_storage`, `get_redis`) are
   `lru_cache`d; tests reset them in `tests/conftest.py`.
 - Schema changes go through `SCHEMA_VERSION` + `MIGRATIONS` in `db/session.py` (see above).
+- **Never hold a database connection through slow work**: a session keeps its pooled connection from its first query
+  until it's closed, so call `db.session.release(session)` before receiving an upload body, running ffmpeg or calling
+  Claude (read what you need first: a commit expires loaded objects). Holding it once used up the pool ("QueuePool
+  limit … reached") and every request hung; `tests/test_connections.py` checks the slow routes hold none.
 - **Pinned dependencies**: the backend image installs with `pip install -c requirements.lock` (exact versions for
   Python 3.12/Linux, made by `make lock` with uv); only yt-dlp/yt-dlp-ejs stay unpinned so rebuilds pick up YouTube
   fixes. pyproject keeps the ranges. To upgrade: `make lock`, run all tests, commit the lock. (An unpinned

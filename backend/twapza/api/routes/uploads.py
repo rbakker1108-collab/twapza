@@ -22,7 +22,7 @@ from twapza.api.deps import current_user
 from twapza.api.schemas import CompleteUploadResponse, CreateUpload, JobRead, ProjectRead, UploadSession
 from twapza.config import ALLOWED_EXTENSIONS, Settings, get_settings
 from twapza.db.models import JobType, Project, ProjectStatus, UploadPart, User, utcnow
-from twapza.db.session import get_session
+from twapza.db.session import get_session, release
 from twapza.queue import enqueue_job, get_queue, with_priority
 from twapza.storage import Storage, get_storage
 from twapza.workers.tasks import ingest_project
@@ -137,6 +137,8 @@ async def put_chunk(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Chunk index out of range.")
     offset = index * project.chunk_size
     expected = min(project.chunk_size, project.size_bytes - offset)
+    original_key, project_id = project.original_key, project.id
+    release(session)  # receiving the chunk can take a while on a slow connection
 
     buf = bytearray()
     async for piece in request.stream():
@@ -148,8 +150,8 @@ async def put_chunk(
             status.HTTP_400_BAD_REQUEST, f"Chunk has {len(buf)} bytes, expected {expected}."
         )
 
-    await run_in_threadpool(storage.write_part, project.original_key, offset, bytes(buf))
-    session.merge(UploadPart(project_id=project.id, index=index, size=expected))
+    await run_in_threadpool(storage.write_part, original_key, offset, bytes(buf))
+    session.merge(UploadPart(project_id=project_id, index=index, size=expected))
     session.commit()
 
 

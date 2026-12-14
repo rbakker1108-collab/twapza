@@ -105,7 +105,10 @@ def get_engine() -> Engine:
         connect_args = {"check_same_thread": False, "timeout": 30}
         if path := _sqlite_path(url):
             path.parent.mkdir(parents=True, exist_ok=True)
-    engine = create_engine(url, connect_args=connect_args)
+    # SQLite connections are cheap: a larger pool absorbs bursts (a project page with many clips,
+    # several open progress streams) instead of making requests queue for one.
+    pool = {"pool_size": 10, "max_overflow": 30} if url.startswith("sqlite") else {}
+    engine = create_engine(url, connect_args=connect_args, **pool)
 
     if url.startswith("sqlite"):
         # WAL lets the API read while the worker writes progress updates.
@@ -169,6 +172,15 @@ def init_db() -> None:
                 conn.execute(text(f"PRAGMA user_version = {SCHEMA_VERSION}"))
         else:
             SQLModel.metadata.create_all(engine)
+
+
+def release(session: Session) -> None:
+    """Give the session's pooled database connection back before slow work (receiving an upload,
+    ffmpeg, a Claude call). A session keeps its connection from its first query until it's closed;
+    holding it through slow work let a few busy requests use up the whole pool, after which every
+    other request failed with "QueuePool limit ... reached". Loaded objects stay readable, and the
+    session takes a fresh connection if it's used again (``session.add(obj)`` re-attaches changes)."""
+    session.close()
 
 
 def get_session() -> Iterator[Session]:
